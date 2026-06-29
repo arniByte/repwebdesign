@@ -1,0 +1,362 @@
+/**
+ * REP design system v2 — единый источник дизайн-токенов (`--R-*`).
+ *
+ * Структура файла:
+ *   1. @theme inline   — поверхность Tailwind: что доступно как `text-rep-*`, `bg-rep-*` и т.п.
+ *   2. :root палитра   — атомарные цвета, размеры, шрифты (HEX-литералы)
+ *   3. :root композит  — градиенты/тени, выведенные из палитры через `rgb(from … r g b / α)` и `oklch(from …)`
+ *   4. :root semantic  — shadcn-токены (`--background`, `--primary`, ...)
+ *   5. `@utility rep-text-gradient-*`
+ *
+ * Базовые стили форм — `r-forms.css` (импортируется из globals.css).
+ *
+ * Главное правило:
+ *   Композитные значения (градиенты, тени, glow) НЕ хардкодят HEX.
+ *   Используют `rgb(from var(--R-base) r g b / 0.XX)` и `oklch(from var(--R-accent) …)` —
+ *   при правке базового `--R-accent`, `--R-success` и т.д. производные пересчитываются автоматически.
+ */
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * 1. Поверхность Tailwind v4
+ *    Только то, что реально используется как утилитарный класс
+ *    (`text-rep-accent`, `bg-rep-accent`, `text-rep-micro`, `rounded-lg`...).
+ *    Полный набор сырых `--R-*` доступен через `var(...)` в module.css.
+ * ───────────────────────────────────────────────────────────────────────── */
+@theme inline {
+  --font-graphik: var(--R-font);
+
+  /* `text-rep-accent`, `bg-rep-accent` */
+  --color-rep-accent: var(--R-accent);
+
+  /* `text-rep-micro`, `text-rep-caption` — типографическая шкала */
+  --text-rep-micro: var(--R-fs-micro);
+  --text-rep-caption: var(--R-fs-caption);
+
+  /* `rounded-rep-stat` — rep-радиус для module.css через var() */
+  --radius-rep-stat: var(--R-r);
+
+  /* shadcn semantic — оставлены как есть (Tailwind утилиты `bg-card`, `text-muted-foreground` и т.п.) */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-2: var(--chart-2);
+
+  /* shadcn radius-шкала — от `--radius` */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@layer base {
+  :root,
+  :host {
+    /* ─────────────────────────────────────────────────────────────────────
+     * 2. Палитра (атомарные HEX-значения)
+     *    Меняешь здесь — пересчитывается весь композит ниже.
+     * ───────────────────────────────────────────────────────────────────── */
+
+    /* Бренд accent — основной акцент REP */
+    --R-accent: #63c1e6;
+    --R-accent-soft: #bae8f4; /* приглушённый accent для текста/иконок */
+    --R-accent-badge: #53b1d1; /* пилюли/бейджи sidebar */
+
+    /* Шкала chart-цветов */
+    --R-chart-2: #6fcab1;
+
+    /* Шкала фонов — от чёрного к светлому surface */
+    --R-bg: #000; /* корневой body */
+    --R-surface-sunken: #060606; /* поля ввода, контейнеры внутри bg */
+    --R-surface-overlay: #151b1f; /* popover, sidebar, тёмный край gradient-border */
+    --R-surface-pressed: #151c20; /* нажатое состояние кнопок */
+    --R-surface-elevated: #181f23; /* surface, чипы, секции */
+    --R-surface-elevated-hover: #20292e; /* hover surface */
+    --R-surface-card: #202527; /* card / secondary в shadcn */
+
+    /* Статусные цвета */
+    --R-success: #17937e; /* CTA-кнопка; hover/deep — oklch-производные ниже */
+    --R-danger: #c57862; /* destructive */
+
+    /* Achievement cards — Figma fills composited over --R-bg (opaque, no bleed-through) */
+    --R-ach-blue: #4e80b1;
+    --R-ach-locked-base: #111b2a;
+    --R-ach-claimed-teal: #2dd1b6;
+    --R-ach-card-available: color-mix(in srgb, var(--R-ach-blue) 40%, var(--R-bg));
+    --R-ach-card-new: color-mix(in srgb, var(--R-ach-blue) 50%, var(--R-bg));
+    --R-ach-card-locked: color-mix(in srgb, var(--R-ach-locked-base) 50%, var(--R-bg));
+    --R-ach-card-claimed: color-mix(in srgb, var(--R-ach-claimed-teal) 40%, var(--R-bg));
+    --R-ach-card-art-locked: color-mix(in srgb, var(--R-bg) 50%, var(--R-ach-card-locked));
+    /* Locked card surface — top-lit → bottom-shaded so the 455-card grid reads
+       as crafted surfaces, not a flat-gray wall. Still firmly "locked". */
+    --R-ach-card-locked-grad: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--R-ach-locked-base) 64%, var(--R-bg)) 0%,
+      var(--R-ach-card-locked) 56%,
+      color-mix(in srgb, var(--R-bg) 72%, var(--R-ach-card-locked)) 100%
+    );
+
+    /* Текст и линии */
+    --R-fg: #fff; /* основной текст */
+    --R-text-quiet: #a09f9f; /* приглушённый текст */
+    --R-text-placeholder: #828b90; /* плейсхолдер форм */
+    --R-line: #525252; /* разделители, тёмный край border-soft */
+
+    /* Геометрия */
+    --R-h-ctrl: 34px; /* высота кнопок/инпутов */
+    --R-h-ctrl-sm: 30px;
+    --R-r: 16px; /* радиус по умолчанию */
+    --R-r-md: 20px; /* кнопки/слайдеры, profile wireframe panels */
+    --R-r-panel-lg: 30px; /* profile section glass panels (repGlassPanelStackedLg) */
+    --R-r-lg: 40px; /* большие карточки */
+    --R-corner-superellipse: superellipse(1.4); /* profile panels, cards — Figma superellipse(1.1) family */
+    --R-blur: 8.5px; /* backdrop-filter для glass-поверхностей */
+    --R-pad-ctrl-x: 16px; /* горизонтальный паддинг контролов */
+
+    /* Шрифты — каноническое объявление, fallback-список фиксированный */
+    --R-font:
+      'Graphik LCG', 'Graphik', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      'Helvetica Neue', Arial, sans-serif;
+    --R-font-mono:
+      'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+      sans-serif;
+    --R-fs-micro: 10px;
+    --R-fs-caption: 12px;
+    --R-fs-body: 16px;
+    --R-fs-subheading: 28px;
+
+    /* Line-height scale */
+    --R-lh-tight: 1;
+    --R-lh-body: 1.3;
+    --R-lh-copy: 1.45;
+    --R-lh-prose: 1.55;
+
+    /* ─────────────────────────────────────────────────────────────────────
+     * 3. Композит — выводится из палитры
+     *
+     *   Паттерн: rgb(from var(--R-base) r g b / α)
+     *   Блики accent-edge: oklch(from var(--R-accent) calc(l + 0.025) c h)
+     *   Success hover/deep: oklch(from var(--R-success) …)
+     * ───────────────────────────────────────────────────────────────────── */
+
+    /*
+     * Glass border — Figma Tex_box 22413:2478 / Slider 22364:1689.
+     * Figma source: rgba(110, 200, 234, 0.7) stroke поверх glass-fill.
+     * В CSS такой stroke визуально ярче (нет inside-alignment), поэтому
+     * default снижен до 0.35, чтобы попасть в макет; hover/focus подтягивают alpha.
+     */
+    --R-border-glass: rgba(255, 255, 255, 0.1);
+    --R-border-glass-hover: rgba(255, 255, 255, 0.15);
+    --R-border-glass-focus: rgba(255, 255, 255, 0.25);
+
+    /* Эффекты */
+    --R-glow-accent: 0 0 10px rgb(from var(--R-accent) r g b / 0.4);
+    --R-glow-success: 0 0 9px rgb(from var(--R-success) r g b / 0.6);
+    --R-focus-ring: 0 0 0 2px rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.5);
+    --R-shadow-inset: 0 0 0 1px rgb(from var(--R-fg) r g b / 0.06) inset;
+
+    /* Текстовые градиенты (gradient text — используется в `.repPageTitle`, `.rep-text-gradient-*`) */
+    --R-grad-text-hero: linear-gradient(121deg, var(--R-accent) 4%, var(--R-accent-soft) 90%);
+    --R-grad-text-handle: linear-gradient(158deg, var(--R-accent) 4%, var(--R-fg) 90%);
+    /* Profile stat numbers + section headings (Figma ~120deg cyan → white) */
+    --R-grad-text-stat: linear-gradient(119deg, var(--R-accent) 4%, var(--R-fg) 90%);
+    /* Profile REP reward copy (+100 REP, link highlights) */
+    --R-grad-text-rep: linear-gradient(to right, var(--R-accent), var(--R-accent-soft));
+
+    /* Profile row surfaces — composited from achievement palette */
+    --R-surface-row-connected: color-mix(in srgb, var(--R-ach-blue) 20%, transparent);
+    --R-surface-row-disconnected: color-mix(in srgb, var(--R-ach-locked-base) 20%, transparent);
+
+    /* Handles, wallet pills — dimmer than --R-text-quiet */
+    --R-text-dim: #7e7e7e;
+
+    /* Стеклянные поверхности (SliderTabs, Select dropdown) — серый низ → accent верх */
+    --R-grad-surface-glass-strong: linear-gradient(
+      183deg,
+      rgb(from var(--R-surface-sunken) r g b / 0.8) 28%,
+      rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.8) 232%
+    );
+    /* Figma Tex_box 22413:2478 / Slider 22428:4194 — cyan stop at 232.55% = bottom glow only */
+    --R-grad-surface-glass-fill: linear-gradient(
+      180deg,
+      rgba(6, 6, 6, 0.38) 27%,
+      rgba(110, 200, 234, 0.3) 300%
+    );
+
+    /*
+     * Бордеры стиля accent (gradient border = border: 1px solid transparent + linear-gradient в border-box).
+     * Все 4 stop'а: блик (fg) → яркий accent-edge → приглушённый accent-edge → тёмный край (overlay/line).
+     */
+    --R-grad-border-soft: linear-gradient(
+      180deg,
+      rgb(from var(--R-fg) r g b / 0.28) 0%,
+      rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.22) 18%,
+      rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.1) 50%,
+      rgb(from var(--R-line) r g b / 0.2) 100%
+    );
+    /* Panel/card ring — Figma bottom-left stroke (ChatPreview, ProfileHeader, Leaderboard) */
+    --R-grad-border-panel: linear-gradient(
+      to bottom,
+      #fff2 0%,
+      #888 62%,
+      #ffffff05 100%
+    );
+    /* rgb(from #64CAEC r g b / 0.6) 0%, */
+    --R-grad-border-primary: linear-gradient(
+      180deg,
+      rgb(from var(--R-accent) r g b / 0.6) 0%,
+      rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 1) 12%,
+      rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.2) 48%,
+      rgb(from var(--R-surface-overlay) r g b / 0.8) 100%
+    );
+    --R-grad-border-toggle: linear-gradient(
+      180deg,
+      rgb(from var(--R-fg) r g b / 0.85) 0%,
+      rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.87) 12%,
+      rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.38) 48%,
+      rgb(from var(--R-surface-overlay) r g b / 0.8) 100%
+    );
+    --R-grad-border-indicator: linear-gradient(
+      to bottom,
+      oklch(from var(--R-accent) calc(l + 0.025) c h) 0%,
+      var(--R-line) 100%
+    );
+
+    /*
+     * Бордеры стиля CTA (success primary-кнопка): блик off-white → success-hover → success-deep.
+     * #fbfcfb / #cacbcb — литералы только для CTA-border (бывшие --R-off-white / --R-gray-soft).
+     */
+    --R-grad-border-success: linear-gradient(
+      180deg,
+      #fbfcfb 0%,
+      rgb(from #fbfcfb r g b / 0.82) 26%,
+      rgb(from oklch(from var(--R-success) calc(l + 0.14) c h) r g b / 0.55) 68%,
+      oklch(from var(--R-success) calc(l - 0.2) calc(c - 0.05) h) 100%
+    );
+
+    /* ─────────────────────────────────────────────────────────────────────
+     * 3b. Atmosphere (site wallpaper) — consumed by r-atmosphere.css.
+     *     Cyanotype ambient: derived from --R-accent / --R-chart-2 / --R-fg,
+     *     so re-tinting the accent re-tints the whole wallpaper.
+     *     Grain reuses the existing /textures/rep-grain.svg asset.
+     * ───────────────────────────────────────────────────────────────────── */
+    --R-atmo-base: #04070a; /* near-black blue floor */
+    --R-atmo-grain: url('/textures/rep-grain.svg');
+    --R-atmo-grain-opacity: 0.04;
+
+    /* Full layered ambient (top → bottom paint order):
+       1 top cyan glow · 2 lower-left teal glow · 3 faint aurora band ·
+       4 planet arc · 5 edge vignette · 6 base gradient floor */
+    --R-atmosphere:
+      radial-gradient(
+        80% 55% at 50% -8%,
+        rgb(from var(--R-accent) r g b / 0.2) 0%,
+        rgb(from var(--R-accent) r g b / 0.06) 38%,
+        transparent 64%
+      ),
+      radial-gradient(60% 50% at 8% 96%, rgb(from var(--R-chart-2) r g b / 0.12) 0%, transparent 58%),
+      linear-gradient(
+        118deg,
+        transparent 0%,
+        rgb(from var(--R-accent) r g b / 0.05) 32%,
+        rgb(from var(--R-accent-soft) r g b / 0.04) 46%,
+        transparent 64%
+      ),
+      radial-gradient(
+        circle 2400px at 50% 220%,
+        transparent 0 1599px,
+        rgb(from var(--R-fg) r g b / 0.05) 1601px 1634px,
+        transparent 1656px
+      ),
+      radial-gradient(130% 130% at 50% 40%, transparent 58%, rgb(from var(--R-bg) r g b / 0.55) 100%),
+      radial-gradient(140% 90% at 50% -20%, #0a141b 0%, #05080b 46%, var(--R-atmo-base) 100%);
+
+    /* Panel elevation — lifts glass panels off the now-richer wallpaper. */
+    --R-shadow-panel: 0 18px 50px -28px rgb(from var(--R-bg) r g b / 0.85);
+
+    /* ─────────────────────────────────────────────────────────────────────
+     * 4. Семантический слой shadcn — dark-first.
+     *    Light-режим переопределяется в globals.css (.light).
+     * ───────────────────────────────────────────────────────────────────── */
+    --radius: 0.75rem;
+
+    --background: var(--R-bg);
+    --foreground: var(--R-fg);
+    --card: var(--R-surface-card);
+    --card-foreground: var(--R-fg);
+    --popover: var(--R-surface-overlay);
+    --popover-foreground: var(--R-fg);
+    --primary: var(--R-accent);
+    --primary-foreground: var(--R-bg);
+    --secondary: var(--R-surface-card);
+    --secondary-foreground: var(--R-fg);
+    --muted: var(--R-surface-card);
+    --muted-foreground: var(--R-text-quiet);
+    --accent: color-mix(in srgb, var(--R-fg) 12%, var(--R-bg));
+    --accent-foreground: var(--R-fg);
+    --destructive: var(--R-danger);
+    --border: color-mix(in srgb, var(--R-fg) 12%, var(--R-bg));
+    --input: color-mix(in srgb, var(--R-fg) 16%, var(--R-bg));
+    --ring: var(--R-accent);
+
+    --chart-2: var(--R-chart-2);
+
+  }
+
+  :root,
+  .dark {
+    --destructive-foreground: var(--R-fg);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * Утилиты градиентного текста — `class="rep-text-gradient-hero"`.
+ * ───────────────────────────────────────────────────────────────────────── */
+@utility rep-text-gradient-hero {
+  background-image: var(--R-grad-text-hero);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility rep-text-gradient-handle {
+  background-image: var(--R-grad-text-handle);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility rep-text-gradient-stat {
+  background-image: var(--R-grad-text-stat);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility rep-text-gradient-rep {
+  background-image: var(--R-grad-text-rep);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility rep-text-quiet {
+  color: var(--R-text-quiet);
+}

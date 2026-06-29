@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>REP — atmosphere prototype</title>
+<style>
+/* ============================================================
+   REP tokens (subset, copied verbatim from web/src/styles/r-tokens.css)
+   ============================================================ */
+:root{
+  --R-accent:#63c1e6;
+  --R-accent-soft:#bae8f4;
+  --R-accent-badge:#53b1d1;
+  --R-chart-2:#6fcab1;
+
+  --R-bg:#000;
+  --R-surface-sunken:#060606;
+  --R-surface-overlay:#151b1f;
+  --R-surface-pressed:#151c20;
+  --R-surface-elevated:#181f23;
+  --R-surface-elevated-hover:#20292e;
+  --R-surface-card:#202527;
+
+  --R-success:#17937e;
+  --R-danger:#c57862;
+
+  --R-ach-blue:#4e80b1;
+  --R-ach-locked-base:#111b2a;
+  --R-ach-claimed-teal:#2dd1b6;
+  --R-ach-card-available:color-mix(in srgb, var(--R-ach-blue) 40%, var(--R-bg));
+  --R-ach-card-locked:color-mix(in srgb, var(--R-ach-locked-base) 50%, var(--R-bg));
+  --R-ach-card-art-locked:color-mix(in srgb, var(--R-bg) 50%, var(--R-ach-card-locked));
+  --R-ach-card-locked-grad:linear-gradient(180deg, color-mix(in srgb, var(--R-ach-locked-base) 64%, var(--R-bg)) 0%, var(--R-ach-card-locked) 56%, color-mix(in srgb, var(--R-bg) 72%, var(--R-ach-card-locked)) 100%);
+
+  --R-fg:#fff;
+  --R-text-quiet:#a09f9f;
+  --R-text-placeholder:#828b90;
+  --R-text-dim:#7e7e7e;
+  --R-line:#525252;
+
+  --R-r:16px;
+  --R-r-md:20px;
+  --R-r-panel-lg:30px;
+  --R-blur:8.5px;
+
+  --R-font:"Graphik LCG","Graphik",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --R-font-mono:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --R-fs-micro:10px;
+  --R-fs-caption:12px;
+  --R-fs-body:16px;
+  --R-lh-tight:1; --R-lh-body:1.3; --R-lh-copy:1.45; --R-lh-prose:1.55;
+
+  --R-border-glass:rgba(255,255,255,0.1);
+  --R-shadow-inset:0 0 0 1px rgb(from var(--R-fg) r g b / 0.06) inset;
+  --R-shadow-panel:0 18px 50px -28px rgb(from var(--R-bg) r g b / 0.85);
+  --R-glow-accent:0 0 10px rgb(from var(--R-accent) r g b / 0.4);
+  --R-glow-success:0 0 9px rgb(from var(--R-success) r g b / 0.6);
+
+  --R-grad-text-handle:linear-gradient(158deg, var(--R-accent) 4%, var(--R-fg) 90%);
+  --R-grad-text-stat:linear-gradient(119deg, var(--R-accent) 4%, var(--R-fg) 90%);
+  --R-grad-text-rep:linear-gradient(to right, var(--R-accent), var(--R-accent-soft));
+
+  --R-grad-surface-glass-fill:linear-gradient(180deg, rgba(6,6,6,0.38) 27%, rgba(110,200,234,0.3) 300%);
+  --R-grad-border-soft:linear-gradient(180deg,
+     rgb(from var(--R-fg) r g b / 0.28) 0%,
+     rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.22) 18%,
+     rgb(from oklch(from var(--R-accent) calc(l + 0.025) c h) r g b / 0.1) 50%,
+     rgb(from var(--R-line) r g b / 0.2) 100%);
+  --R-grad-border-panel:linear-gradient(to bottom, #fff2 0%, #888 62%, #ffffff05 100%);
+
+  --background:var(--R-bg); --foreground:var(--R-fg);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  font-family:var(--R-font);
+  color:var(--R-fg);
+  background-color:#000;
+  line-height:var(--R-lh-body);
+  -webkit-font-smoothing:antialiased;
+  position:relative;
+  overflow-x:hidden;
+}
+
+/* ============================================================
+   ATMOSPHERE LAYERS  (the thing under evaluation)
+   Each variant is a fixed, pointer-events:none stack behind content.
+   ============================================================ */
+.atmo{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.atmo > *{position:absolute;inset:0}
+
+/* grain overlay reused by b & c */
+.grain{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:160px 160px;
+  mix-blend-mode:overlay;
+}
+
+/* the faint planet arc, recreated to match bg-planet.svg energy */
+.planet{
+  background:
+    radial-gradient(circle 2400px at 50% 220%,
+      transparent 0 1598px,
+      rgb(from var(--R-accent) r g b / 0.05) 1600px 1640px,
+      transparent 1660px),
+    radial-gradient(circle 2400px at 50% 220%,
+      rgb(from var(--R-accent) r g b / 0.03) 0 1600px,
+      transparent 1601px);
+}
+
+/* ---------- A: refined current (minimal) ---------- */
+body[data-atmo="a"] .atmo{background:#000}
+body[data-atmo="a"] .a-glow{
+  background:radial-gradient(120% 70% at 50% -10%,
+     rgb(from var(--R-accent) r g b / 0.10) 0%,
+     rgb(from var(--R-accent) r g b / 0.03) 34%,
+     transparent 60%);
+}
+body[data-atmo="a"] .a-planet{
+  background:
+    radial-gradient(circle 2400px at 50% 220%,
+      transparent 0 1599px,
+      rgb(from var(--R-fg) r g b / 0.05) 1601px 1632px,
+      transparent 1655px);
+  opacity:.6;
+}
+body[data-atmo="a"] .a-grain{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:160px 160px;mix-blend-mode:overlay;opacity:.025;
+}
+
+/* ---------- B: cyanotype ambient (recommended) ---------- */
+body[data-atmo="b"] .atmo{background:
+   radial-gradient(140% 90% at 50% -20%, #0a141b 0%, #05080b 46%, #020304 100%);}
+body[data-atmo="b"] .b-glow1{
+  background:radial-gradient(80% 55% at 50% -8%,
+     rgb(from var(--R-accent) r g b / 0.20) 0%,
+     rgb(from var(--R-accent) r g b / 0.06) 38%,
+     transparent 64%);
+}
+body[data-atmo="b"] .b-glow2{
+  background:radial-gradient(60% 50% at 8% 96%,
+     rgb(from var(--R-chart-2) r g b / 0.12) 0%,
+     transparent 58%);
+}
+body[data-atmo="b"] .b-aurora{
+  background:linear-gradient(118deg,
+     transparent 0%,
+     rgb(from var(--R-accent) r g b / 0.05) 32%,
+     rgb(from var(--R-accent-soft) r g b / 0.04) 46%,
+     transparent 64%);
+  filter:blur(28px);
+  opacity:.9;
+}
+body[data-atmo="b"] .b-planet{
+  background:
+    radial-gradient(circle 2400px at 50% 220%,
+      transparent 0 1599px,
+      rgb(from var(--R-fg) r g b / 0.06) 1601px 1634px,
+      transparent 1656px);
+  opacity:.7;
+}
+body[data-atmo="b"] .b-vignette{
+  background:radial-gradient(130% 130% at 50% 40%, transparent 58%, rgba(0,0,0,0.55) 100%);
+}
+body[data-atmo="b"] .b-grain{opacity:.04}
+
+/* ---------- C: deep motion (boldest, ref-2 light streaks) ---------- */
+body[data-atmo="c"] .atmo{background:
+   radial-gradient(150% 100% at 60% -10%, #0b1620 0%, #05090d 50%, #010203 100%);}
+body[data-atmo="c"] .c-streaks{
+  background:repeating-linear-gradient(122deg,
+     transparent 0px,
+     transparent 90px,
+     rgb(from var(--R-accent-soft) r g b / 0.05) 120px,
+     rgb(from var(--R-accent) r g b / 0.09) 135px,
+     rgb(from var(--R-accent-soft) r g b / 0.04) 150px,
+     transparent 190px,
+     transparent 320px);
+  filter:blur(14px);
+  opacity:.8;
+  transform:scale(1.3);
+}
+body[data-atmo="c"] .c-glow1{
+  background:radial-gradient(70% 60% at 72% 8%,
+     rgb(from var(--R-accent) r g b / 0.22) 0%,
+     transparent 56%);
+}
+body[data-atmo="c"] .c-glow2{
+  background:radial-gradient(70% 60% at 12% 100%,
+     rgb(from var(--R-chart-2) r g b / 0.14) 0%,
+     transparent 56%);
+}
+body[data-atmo="c"] .c-vignette{
+  background:radial-gradient(120% 120% at 55% 35%, transparent 48%, rgba(0,0,0,0.7) 100%);
+}
+body[data-atmo="c"] .c-grain{opacity:.06}
+
+/* ============================================================
+   SHELL
+   ============================================================ */
+.shell{position:relative;z-index:1;display:flex;min-height:100vh}
+
+/* sidebar (desktop column, frosted) — Sidebar.module.css */
+.sidebar{
+  position:fixed;left:0;top:0;width:14rem;height:100vh;z-index:5;
+  padding:1.5rem 1.25rem;
+  border-right:1px solid rgb(255 255 255 / 4%);
+  display:flex;flex-direction:column;
+}
+.sidebar::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(90deg, rgb(0 0 0 / 22%) 0%, rgb(0 0 0 / 8%) 45%, rgb(0 0 0 / 2%) 100%);
+  backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%);
+}
+.sidebarInner{position:relative;z-index:1;display:flex;flex:1;flex-direction:column}
+.logo{display:flex;align-items:baseline;gap:6px;margin-bottom:2rem;font-weight:800;font-size:26px;letter-spacing:-1px;
+  background:linear-gradient(180deg,#fff,#9fb6bf);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{font-size:9px;font-weight:600;color:var(--R-accent);-webkit-text-fill-color:var(--R-accent)}
+.nav{display:flex;flex-direction:column;gap:0}
+.navItem{display:flex;align-items:center;gap:.75rem;height:2.5rem;padding:0 .25rem;font-size:12px;letter-spacing:.24px;color:var(--R-fg);opacity:.92}
+.navItem .ico{width:20px;height:20px;color:var(--R-accent);flex-shrink:0}
+.navItem.active{font-weight:600}
+.navItem.muted{opacity:.55}
+.divider{height:1px;background:rgb(255 255 255 / 8%);margin:.75rem 0}
+
+/* main */
+.main{flex:1;min-width:0;margin-left:14rem;padding:56px 40px 96px}
+.wrap{max-width:1080px;margin:0 auto}
+
+/* page title */
+.kicker{font-family:var(--R-font-mono);font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--R-accent);margin-bottom:12px;display:block;text-align:center}
+.pageTitle{font-size:clamp(42px,7vw,60px);font-weight:600;line-height:.9;letter-spacing:-0.055em;text-align:center;
+  background-image:var(--R-grad-text-handle);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{max-width:520px;margin:14px auto 0;font-size:14px;line-height:var(--R-lh-prose);color:var(--R-text-quiet);text-align:center}
+
+/* glass panel — r-panels.css */
+.panel{position:relative;border-radius:24px;corner-shape:superellipse(1.4);
+  background:var(--R-grad-surface-glass-fill);
+  backdrop-filter:blur(var(--R-blur));-webkit-backdrop-filter:blur(var(--R-blur));
+  box-shadow:var(--R-shadow-inset),var(--R-shadow-panel);isolation:isolate}
+.panel::before{content:"";position:absolute;inset:0;border-radius:inherit;corner-shape:inherit;padding:1px;
+  background:var(--R-grad-border-soft);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;pointer-events:none}
+.panel > *{position:relative;z-index:1}
+
+/* hero / profile card */
+.hero{margin-top:40px;padding:34px 36px;display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}
+.avatar{width:128px;height:128px;border-radius:50%;background:#fff;position:relative;
+  box-shadow:0 0 0 3px var(--R-accent), 0 0 26px rgb(from var(--R-accent) r g b / 0.45)}
+.avatar .planetimg{position:absolute;inset:6px;border-radius:50%;background:
+   radial-gradient(circle at 35% 30%, #1a2733, #050a0e);display:flex;align-items:center;justify-content:center;color:#cfe9f3;font-size:11px}
+.avatar .tag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:#06324a;border:1px solid var(--R-accent);
+  border-radius:20px;padding:2px 10px;font-size:10px;color:#cfe9f3}
+.heroMeta .name{font-size:22px;font-weight:700}
+.heroMeta .totlabel{margin-top:10px;font-size:12px;color:var(--R-text-quiet)}
+.heroMeta .big{font-size:56px;font-weight:700;line-height:1;background-image:var(--R-grad-text-stat);-webkit-background-clip:text;background-clip:text;color:transparent}
+.progress{margin-top:14px;display:flex;align-items:center;gap:12px}
+.orb{width:30px;height:30px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 35% 30%,#6a4fb0,#23104a);box-shadow:0 0 8px rgb(106 79 176 / .6)}
+.bar{flex:1;height:8px;border-radius:20px;background:rgb(255 255 255 / .08);overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:30%;border-radius:20px;background:linear-gradient(90deg,var(--R-accent),var(--R-accent-soft))}
+.progress .lab{font-size:11px;color:var(--R-text-quiet)}
+.progress .rep{font-size:11px;background-image:var(--R-grad-text-rep);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
+
+/* stat cards row */
+.stats{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{position:relative;border-radius:20px;corner-shape:superellipse(1.4);padding:18px 16px;text-align:center;
+  background:rgb(from var(--R-fg) r g b / 0.02)}
+.stat::before{content:"";position:absolute;inset:0;border-radius:inherit;corner-shape:inherit;padding:1px;
+  background:var(--R-grad-border-panel);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;pointer-events:none}
+.stat .ic{font-size:22px;margin-bottom:8px}
+.stat .l{font-size:11px;color:var(--R-text-quiet)}
+.stat .v{margin-top:6px;font-size:22px;font-weight:700;background-image:var(--R-grad-text-stat);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* section heading */
+.secTitle{margin:54px 0 22px;text-align:center;font-size:24px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;
+  background-image:var(--R-grad-text-stat);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* achievement grid */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ach{position:relative;height:280px;border-radius:20px;corner-shape:superellipse(1.4);padding:12px 8px;
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  background:color-mix(in srgb, var(--R-ach-blue) 55%, var(--R-bg))}
+.ach::before{content:"";position:absolute;inset:0;border-radius:inherit;corner-shape:inherit;padding:1px;
+  background:var(--R-grad-border-panel);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;pointer-events:none}
+.ach.locked{background:var(--R-ach-card-locked-grad)}
+.ach .reprow{width:150px;display:flex;justify-content:flex-end;font-size:12px;font-weight:600;color:#8ce0ff}
+.ach.locked .reprow{color:rgba(140,224,255,.5)}
+.ach .art{margin-top:12px;width:150px;height:150px;border-radius:16px;corner-shape:superellipse(1.1);border:1px solid rgba(255,255,255,.2);
+  background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ach.locked .art{background:var(--R-ach-card-art-locked);opacity:.6}
+.ach .art .ring{width:96px;height:96px;border-radius:50%;border:2px solid rgb(from var(--R-accent) r g b / .5);
+  display:flex;align-items:center;justify-content:center;color:#cfe9f3;font-size:26px;font-weight:700;
+  background:radial-gradient(circle at 40% 35%, rgb(from var(--R-accent) r g b /.25), transparent 70%)}
+.ach .tt{margin-top:14px;width:150px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.24px;color:#fff}
+.ach.locked .tt{color:rgba(255,255,255,.5)}
+.ach .lock{position:absolute;top:9px;right:9px;color:rgba(255,255,255,.55);font-size:14px}
+
+/* claim banner */
+.claim{margin-top:0;margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;
+  border-radius:20px;corner-shape:superellipse(1.4);
+  border:1px solid rgb(from var(--R-chart-2) r g b /.35);
+  background:linear-gradient(100deg, rgb(from var(--R-chart-2) r g b /.10), rgb(from var(--R-chart-2) r g b /.02));}
+.claim .ct{font-weight:600;color:var(--R-fg)}
+.claim .cs{font-size:12px;color:var(--R-text-quiet)}
+.btn{height:34px;padding:0 24px;border-radius:20px;corner-shape:superellipse(1);border:1px solid rgb(from var(--R-success) r g b /.6);
+  background:var(--R-success);color:#fff;font-size:11px;font-weight:600;display:inline-flex;align-items:center;cursor:pointer;
+  box-shadow:var(--R-glow-success)}
+
+.tag2{display:inline-block;margin-bottom:10px;font-size:11px;color:var(--R-text-quiet)}
+.variantLabel{position:fixed;right:14px;bottom:12px;z-index:9;font-family:var(--R-font-mono);font-size:11px;color:var(--R-text-dim);
+  background:rgb(0 0 0 /.5);border:1px solid rgb(255 255 255 /.1);padding:4px 10px;border-radius:8px}
+</style>
+</head>
+<body data-atmo="b">
+
+<!-- atmosphere stack -->
+<div class="atmo" aria-hidden="true">
+  <!-- A -->
+  <div class="a-glow"></div><div class="a-planet"></div><div class="a-grain grainbase"></div>
+  <!-- B -->
+  <div class="b-glow1"></div><div class="b-glow2"></div><div class="b-aurora"></div><div class="b-planet"></div><div class="grain b-grain"></div><div class="b-vignette"></div>
+  <!-- C -->
+  <div class="c-streaks"></div><div class="c-glow1"></div><div class="c-glow2"></div><div class="grain c-grain"></div><div class="c-vignette"></div>
+</div>
+
+<div class="shell">
+  <!-- sidebar -->
+  <aside class="sidebar">
+    <div class="sidebarInner">
+      <div class="logo">REP<small>beta</small></div>
+      <nav class="nav">
+        <a class="navItem active"><span class="ico">◉</span> Profile</a>
+        <a class="navItem"><span class="ico">♛</span> Achievements</a>
+        <a class="navItem"><span class="ico">★</span> Leaderboards</a>
+        <a class="navItem"><span class="ico">⮂</span> Chats</a>
+        <a class="navItem"><span class="ico">⛓</span> Social graph</a>
+        <a class="navItem"><span class="ico">⚇</span> Matches</a>
+        <a class="navItem"><span class="ico">📣</span> Opinions</a>
+        <div class="divider"></div>
+        <a class="navItem"><span class="ico">▤</span> FAQ</a>
+        <a class="navItem"><span class="ico">⚙</span> Settings</a>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- content -->
+  <main class="main">
+    <div class="wrap">
+      <span class="kicker">real recognize real</span>
+      <h1 class="pageTitle">coordinating minds</h1>
+      <p class="sub">your taste, connections and story, carried with you — so any person, AI or business gets the real you, by your rules.</p>
+
+      <!-- hero -->
+      <section class="panel hero">
+        <div class="avatar"><div class="planetimg">arni</div><span class="tag">cicada</span></div>
+        <div class="heroMeta">
+          <div class="name">arni</div>
+          <div class="totlabel">Total REP</div>
+          <div class="big">200</div>
+          <div class="progress">
+            <span class="orb"></span>
+            <span class="lab">cicada</span>
+            <div class="bar"><i></i></div>
+            <span class="rep">+REP 200 / 1,254</span>
+            <span class="lab">droog</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- stats -->
+      <div class="stats">
+        <div class="stat"><div class="ic">★</div><div class="l">Performance</div><div class="v">Top 67%</div></div>
+        <div class="stat"><div class="ic">▦</div><div class="l">Position</div><div class="v">12</div></div>
+        <div class="stat"><div class="ic">👥</div><div class="l">High-signal followers</div><div class="v">0</div></div>
+        <div class="stat"><div class="ic">♛</div><div class="l">Achievements</div><div class="v">1</div></div>
+      </div>
+
+      <!-- achievements -->
+      <h2 class="secTitle">Achievements</h2>
+      <div class="claim">
+        <div><div class="ct">1 achievement ready</div><div class="cs">claim it in one click. gas on us.</div></div>
+        <button class="btn">claim all</button>
+      </div>
+      <div class="grid">
+        <div class="ach"><div class="reprow">+200 REP</div><div class="art"><div class="ring">1</div></div><div class="tt">first light</div></div>
+        <div class="ach locked"><div class="lock">🔒</div><div class="reprow">+??? REP</div><div class="art"><div class="ring">50</div></div><div class="tt">connector</div></div>
+        <div class="ach locked"><div class="lock">🔒</div><div class="reprow">+??? REP</div><div class="art"><div class="ring">10</div></div><div class="tt">signal</div></div>
+        <div class="ach locked"><div class="lock">🔒</div><div class="reprow">+??? REP</div><div class="art"><div class="ring">20</div></div><div class="tt">builder</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="variantLabel" id="vl">variant B — cyanotype ambient</div>
+<script>
+  var labels={a:"variant A — refined current",b:"variant B — cyanotype ambient",c:"variant C — deep motion"};
+  function apply(){var h=(location.hash||"#b").slice(1);if(!labels[h])h="b";document.body.dataset.atmo=h;document.getElementById("vl").textContent=labels[h];}
+  window.addEventListener("hashchange",apply);apply();
+</script>
+</body>
+</html>

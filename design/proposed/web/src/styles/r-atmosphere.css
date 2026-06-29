@@ -1,0 +1,60 @@
+/**
+ * REP atmosphere — the site wallpaper.  (design-refinement, June 2026)
+ *
+ * One fixed layer behind everything, painted entirely from `--R-*` tokens.
+ * No DOM, no JS, no per-page work, no images: two body pseudo-elements.
+ *   body::before — the cyanotype ambient (glows + planet arc + vignette)
+ *   body::after  — film grain, blended over the ambient
+ *
+ * Why pseudo-elements (not the `body` background):
+ *   - grain needs its own independent opacity + blend mode (clean control)
+ *   - keeps `body { background }` free and avoids fighting the desktop `zoom`
+ *     on `.app-shell--scaled` (atmosphere lives on body, outside the zoom)
+ *
+ * Frosted surfaces (Sidebar ::before, .repGlassPanel, inputs) sample this as
+ * their backdrop, so the whole UI now sits *on* something instead of pure black.
+ *
+ * To restyle: edit the `--R-atmo-*` tokens in r-tokens.css. Everything here
+ * derives from --R-accent / --R-chart-2 / --R-fg, so changing the accent
+ * re-tints the entire wallpaper.
+ */
+
+@layer base {
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background: var(--R-atmosphere);
+    background-attachment: fixed;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--R-atmo-grain);
+    background-size: 160px 160px;
+    background-repeat: repeat;
+    opacity: var(--R-atmo-grain-opacity);
+    mix-blend-mode: overlay;
+  }
+
+  /* Light theme uses a different palette; the cyan-on-near-black wallpaper
+     would read wrong there, so disable it and let `.light` tokens drive bg. */
+  .light body::before,
+  .light body::after {
+    content: none;
+  }
+
+  /* Respect reduced-motion users' preference for calm: grain is static anyway,
+     but keep the hook here if a future drift animation is added to the glows. */
+  @media (prefers-reduced-motion: reduce) {
+    body::before {
+      background-attachment: scroll;
+    }
+  }
+}

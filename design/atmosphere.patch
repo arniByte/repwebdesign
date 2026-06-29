@@ -1,0 +1,181 @@
+--- a/web/src/app/globals.css
++++ b/web/src/app/globals.css
+@@ -5,6 +5,7 @@
+ @import '../styles/r-forms.css';
+ @import '../styles/r-panels.css';
+ @import '../styles/r-type.css';
++@import '../styles/r-atmosphere.css';
+ 
+ @theme {
+   --breakpoint-*: initial;
+@@ -252,12 +253,13 @@
+   body {
+     @apply bg-background text-foreground;
+     font-family: var(--R-font);
+-    background-image: url('/img/bg-planet.svg');
+-    background-repeat: no-repeat;
+-    background-position: center top;
+-    background-size: 100% auto;
+-    background-attachment: fixed;
+-    background-color: #000;
++    /*
++     * Wallpaper now lives in r-atmosphere.css (body::before / body::after):
++     * the cyanotype ambient already includes the planet arc, so the single
++     * static bg-planet.svg is retired here. Keep a solid base color as the
++     * paint-failure fallback (and the floor the atmosphere fades into).
++     */
++    background-color: var(--R-atmo-base);
+     line-height: var(--R-lh-body);
+     -webkit-font-smoothing: antialiased;
+     -moz-osx-font-smoothing: grayscale;
+--- a/web/src/styles/r-tokens.css
++++ b/web/src/styles/r-tokens.css
+@@ -104,6 +104,14 @@
+     --R-ach-card-locked: color-mix(in srgb, var(--R-ach-locked-base) 50%, var(--R-bg));
+     --R-ach-card-claimed: color-mix(in srgb, var(--R-ach-claimed-teal) 40%, var(--R-bg));
+     --R-ach-card-art-locked: color-mix(in srgb, var(--R-bg) 50%, var(--R-ach-card-locked));
++    /* Locked card surface — top-lit → bottom-shaded so the 455-card grid reads
++       as crafted surfaces, not a flat-gray wall. Still firmly "locked". */
++    --R-ach-card-locked-grad: linear-gradient(
++      180deg,
++      color-mix(in srgb, var(--R-ach-locked-base) 64%, var(--R-bg)) 0%,
++      var(--R-ach-card-locked) 56%,
++      color-mix(in srgb, var(--R-bg) 72%, var(--R-ach-card-locked)) 100%
++    );
+ 
+     /* Текст и линии */
+     --R-fg: #fff; /* основной текст */
+@@ -244,6 +252,46 @@
+     );
+ 
+     /* ─────────────────────────────────────────────────────────────────────
++     * 3b. Atmosphere (site wallpaper) — consumed by r-atmosphere.css.
++     *     Cyanotype ambient: derived from --R-accent / --R-chart-2 / --R-fg,
++     *     so re-tinting the accent re-tints the whole wallpaper.
++     *     Grain reuses the existing /textures/rep-grain.svg asset.
++     * ───────────────────────────────────────────────────────────────────── */
++    --R-atmo-base: #04070a; /* near-black blue floor */
++    --R-atmo-grain: url('/textures/rep-grain.svg');
++    --R-atmo-grain-opacity: 0.04;
++
++    /* Full layered ambient (top → bottom paint order):
++       1 top cyan glow · 2 lower-left teal glow · 3 faint aurora band ·
++       4 planet arc · 5 edge vignette · 6 base gradient floor */
++    --R-atmosphere:
++      radial-gradient(
++        80% 55% at 50% -8%,
++        rgb(from var(--R-accent) r g b / 0.2) 0%,
++        rgb(from var(--R-accent) r g b / 0.06) 38%,
++        transparent 64%
++      ),
++      radial-gradient(60% 50% at 8% 96%, rgb(from var(--R-chart-2) r g b / 0.12) 0%, transparent 58%),
++      linear-gradient(
++        118deg,
++        transparent 0%,
++        rgb(from var(--R-accent) r g b / 0.05) 32%,
++        rgb(from var(--R-accent-soft) r g b / 0.04) 46%,
++        transparent 64%
++      ),
++      radial-gradient(
++        circle 2400px at 50% 220%,
++        transparent 0 1599px,
++        rgb(from var(--R-fg) r g b / 0.05) 1601px 1634px,
++        transparent 1656px
++      ),
++      radial-gradient(130% 130% at 50% 40%, transparent 58%, rgb(from var(--R-bg) r g b / 0.55) 100%),
++      radial-gradient(140% 90% at 50% -20%, #0a141b 0%, #05080b 46%, var(--R-atmo-base) 100%);
++
++    /* Panel elevation — lifts glass panels off the now-richer wallpaper. */
++    --R-shadow-panel: 0 18px 50px -28px rgb(from var(--R-bg) r g b / 0.85);
++
++    /* ─────────────────────────────────────────────────────────────────────
+      * 4. Семантический слой shadcn — dark-first.
+      *    Light-режим переопределяется в globals.css (.light).
+      * ───────────────────────────────────────────────────────────────────── */
+--- a/web/src/styles/r-panels.css
++++ b/web/src/styles/r-panels.css
+@@ -31,7 +31,8 @@
+   background: var(--R-grad-surface-glass-fill);
+   backdrop-filter: blur(var(--R-blur));
+   -webkit-backdrop-filter: blur(var(--R-blur));
+-  box-shadow: var(--R-shadow-inset);
++  /* inset hairline + soft elevation so the panel lifts off the wallpaper */
++  box-shadow: var(--R-shadow-inset), var(--R-shadow-panel);
+ }
+ 
+ .repGlassPanel::before {
+--- a/web/src/components/widgets/AchCard/AchCard.module.css
++++ b/web/src/components/widgets/AchCard/AchCard.module.css
+@@ -206,7 +206,8 @@
+   }
+ 
+   &.locked {
+-    background: var(--R-ach-card-locked);
++    /* depth gradient (top-lit → bottom-shaded) instead of a flat fill */
++    background: var(--R-ach-card-locked-grad);
+ 
+     & .repAmount,
+     & .title,
+--- a/web/src/styles/r-atmosphere.css
++++ b/web/src/styles/r-atmosphere.css
+@@ -0,0 +1,60 @@
++/**
++ * REP atmosphere — the site wallpaper.  (design-refinement, June 2026)
++ *
++ * One fixed layer behind everything, painted entirely from `--R-*` tokens.
++ * No DOM, no JS, no per-page work, no images: two body pseudo-elements.
++ *   body::before — the cyanotype ambient (glows + planet arc + vignette)
++ *   body::after  — film grain, blended over the ambient
++ *
++ * Why pseudo-elements (not the `body` background):
++ *   - grain needs its own independent opacity + blend mode (clean control)
++ *   - keeps `body { background }` free and avoids fighting the desktop `zoom`
++ *     on `.app-shell--scaled` (atmosphere lives on body, outside the zoom)
++ *
++ * Frosted surfaces (Sidebar ::before, .repGlassPanel, inputs) sample this as
++ * their backdrop, so the whole UI now sits *on* something instead of pure black.
++ *
++ * To restyle: edit the `--R-atmo-*` tokens in r-tokens.css. Everything here
++ * derives from --R-accent / --R-chart-2 / --R-fg, so changing the accent
++ * re-tints the entire wallpaper.
++ */
++
++@layer base {
++  body::before {
++    content: '';
++    position: fixed;
++    inset: 0;
++    z-index: -2;
++    pointer-events: none;
++    background: var(--R-atmosphere);
++    background-attachment: fixed;
++  }
++
++  body::after {
++    content: '';
++    position: fixed;
++    inset: 0;
++    z-index: -1;
++    pointer-events: none;
++    background-image: var(--R-atmo-grain);
++    background-size: 160px 160px;
++    background-repeat: repeat;
++    opacity: var(--R-atmo-grain-opacity);
++    mix-blend-mode: overlay;
++  }
++
++  /* Light theme uses a different palette; the cyan-on-near-black wallpaper
++     would read wrong there, so disable it and let `.light` tokens drive bg. */
++  .light body::before,
++  .light body::after {
++    content: none;
++  }
++
++  /* Respect reduced-motion users' preference for calm: grain is static anyway,
++     but keep the hook here if a future drift animation is added to the glows. */
++  @media (prefers-reduced-motion: reduce) {
++    body::before {
++      background-attachment: scroll;
++    }
++  }
++}

@@ -1,0 +1,174 @@
+/**
+ * Shared glass panel surfaces — Figma REP-Prod Tex_box 22413:2478.
+ * Compose from page modules: `composes: repGlassPanel from global;`
+ *
+ * Panel corner geometry (border-radius + corner-shape):
+ *   repPanelShapeMd  — 20px + superellipse (wireframe shells, banners)
+ *   repPanelShapeLg  — 30px + superellipse (section panels overriding repGlassPanel 24px)
+ *
+ * Stacked section panels (content isolated above ::before border):
+ *   repGlassPanelStacked    — glass + isolation, children lifted to z-index 1
+ *   repGlassPanelStackedLg  — stacked at 30px superellipse
+ *   repSectionPanel         — centered column section shell (chat detail sections)
+ *
+ * Neutral panel ring (not accent glass):
+ *   repPanelBorderRing      — ::before ring using --R-grad-border-panel; compose on card root
+ */
+
+.repPanelShapeMd {
+  border-radius: var(--R-r-md);
+  corner-shape: var(--R-corner-superellipse);
+}
+
+.repPanelShapeLg {
+  border-radius: var(--R-r-panel-lg);
+  corner-shape: var(--R-corner-superellipse);
+}
+
+.repGlassPanel {
+  position: relative;
+  border-radius: 24px;
+  background: var(--R-grad-surface-glass-fill);
+  backdrop-filter: blur(var(--R-blur));
+  -webkit-backdrop-filter: blur(var(--R-blur));
+  /* inset hairline + soft elevation so the panel lifts off the wallpaper */
+  box-shadow: var(--R-shadow-inset), var(--R-shadow-panel);
+}
+
+.repGlassPanel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--R-grad-border-soft);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.repGlassPanelStacked {
+  composes: repGlassPanel from global;
+  position: relative;
+  isolation: isolate;
+}
+
+.repGlassPanelStacked > * {
+  position: relative;
+  z-index: 1;
+}
+
+.repGlassPanelStackedLg {
+  composes: repGlassPanelStacked from global;
+  border-radius: var(--R-r-panel-lg);
+  corner-shape: var(--R-corner-superellipse);
+}
+
+.repSectionPanel {
+  composes: repGlassPanelStackedLg from global;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  align-items: center;
+  width: 100%;
+  padding: 30px 24px;
+  box-sizing: border-box;
+}
+
+.repPanelBorderRing {
+  position: relative;
+  border: none;
+}
+
+.repPanelBorderRing::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  padding: 1px;
+  background: var(--R-grad-border-panel);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.repGlassChip {
+  position: relative;
+  border-radius: var(--R-r-md);
+  background: rgb(from var(--R-fg) r g b / 0.02);
+  border: 1px solid rgb(from var(--R-line) r g b / 0.35);
+}
+
+.repLoadingState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 60vh;
+  padding: 24px;
+}
+
+.repLoadingSpinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--R-accent);
+  border-right-color: rgb(from var(--R-accent) r g b / 0.2);
+  animation: repPanelSpin 1s linear infinite;
+}
+
+.repLoadingText {
+  margin: 0;
+  font-size: var(--R-fs-caption);
+  color: var(--R-text-quiet);
+}
+
+.repErrorPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 32px 24px;
+  border-radius: 24px;
+  border: 1px solid rgb(from var(--R-danger) r g b / 0.25);
+  background: rgb(from var(--R-danger) r g b / 0.06);
+  text-align: center;
+}
+
+.repErrorIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgb(from var(--R-danger) r g b / 0.12);
+  color: var(--R-danger);
+}
+
+.repErrorText {
+  margin: 0;
+  font-size: var(--R-fs-caption);
+  color: var(--R-text-quiet);
+}
+
+@keyframes repPanelSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
